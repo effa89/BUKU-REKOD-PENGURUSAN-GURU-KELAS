@@ -1,0 +1,1072 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Templat Pengurusan Guru Kelas (Format Excel)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- SheetJS (XLSX) untuk eksport fail Excel sebenar (.xlsx) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <!-- Font Awesome untuk Ikon -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        excel: {
+                            green: '#107C41',
+                            dark: '#0B5A2E',
+                            light: '#E6F4EA',
+                            border: '#D1D5DB',
+                            header: '#F3F4F6'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Gaya khusus menyerupai hamparan kerja Excel */
+        .excel-grid {
+            border-collapse: collapse;
+            width: 100%;
+            font-size: 0.875rem;
+        }
+        .excel-grid th, .excel-grid td {
+            border: 1px solid #cbd5e1;
+            padding: 6px 10px;
+        }
+        .excel-grid th {
+            background-color: #f1f5f9;
+            color: #334155;
+            font-weight: 600;
+            text-align: center;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+        .excel-cell-input {
+            width: 100%;
+            background: transparent;
+            border: none;
+            outline: none;
+            padding: 2px 4px;
+            border-radius: 3px;
+        }
+        .excel-cell-input:focus {
+            background-color: #ffffff;
+            box-shadow: 0 0 0 2px #107C41;
+        }
+        .row-index {
+            background-color: #f8fafc;
+            color: #64748b;
+            text-align: center;
+            font-weight: 500;
+            width: 40px;
+            user-select: none;
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        @media print {
+            .no-print { display: none !important; }
+            body { background: white; }
+            .shadow-md, .shadow-sm { box-shadow: none !important; }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans antialiased flex flex-col min-h-screen">
+
+    <!-- Bar Atas Gaya Aplikasi Excel -->
+    <header class="bg-excel-green text-white shadow-md no-print">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center space-x-3">
+                <div class="bg-white text-excel-green p-2 rounded-lg shadow-sm">
+                    <i class="fa-solid fa-file-excel text-xl"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg leading-tight">Buku Pengurusan Guru Kelas (Templat Digital)</h1>
+                    <p class="text-xs text-green-100">Rekod APDM, Kehadiran, Kutipan & Senarai Semak Tugasan</p>
+                </div>
+            </div>
+
+            <!-- Butang Tindakan Utama -->
+            <div class="flex flex-wrap items-center gap-2">
+                <button onclick="tambahMuridModal()" class="bg-white/10 hover:bg-white/20 text-white border border-white/30 px-3 py-1.5 rounded-lg text-sm font-medium transition flex items-center gap-2">
+                    <i class="fa-solid fa-user-plus"></i> <span class="hidden sm:inline">Tambah Murid</span>
+                </button>
+                <button onclick="window.print()" class="bg-white/10 hover:bg-white/20 text-white border border-white/30 px-3 py-1.5 rounded-lg text-sm font-medium transition flex items-center gap-2">
+                    <i class="fa-solid fa-print"></i> <span class="hidden sm:inline">Cetak</span>
+                </button>
+                <button onclick="eksportKeExcel()" class="bg-white text-excel-green hover:bg-green-50 px-4 py-1.5 rounded-lg text-sm font-bold shadow-sm transition flex items-center gap-2">
+                    <i class="fa-solid fa-download"></i> Muat Turun Excel (.xlsx)
+                </button>
+            </div>
+        </div>
+
+        <!-- Bar Maklumat Kelas (Boleh Disunting) -->
+        <div class="bg-excel-dark/60 border-t border-white/10 px-4 py-2">
+            <div class="max-w-7xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+                <div class="flex items-center gap-2">
+                    <span class="text-green-200 font-medium">Nama Kelas:</span>
+                    <input type="text" id="infoKelas" value="4 Amanah" onchange="simpanData()" class="bg-white/10 text-white px-2 py-0.5 rounded border border-white/20 focus:outline-none focus:bg-white focus:text-slate-900 w-full font-semibold">
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="text-green-200 font-medium">Guru Kelas:</span>
+                    <input type="text" id="infoGuru" value="Cikgu Ahmad Bin Ali" onchange="simpanData()" class="bg-white/10 text-white px-2 py-0.5 rounded border border-white/20 focus:outline-none focus:bg-white focus:text-slate-900 w-full font-semibold">
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="text-green-200 font-medium">Sesi Persekolahan:</span>
+                    <input type="text" id="infoSesi" value="2026 / 2027" onchange="simpanData()" class="bg-white/10 text-white px-2 py-0.5 rounded border border-white/20 focus:outline-none focus:bg-white focus:text-slate-900 w-full font-semibold">
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="text-green-200 font-medium">Sekolah:</span>
+                    <input type="text" id="infoSekolah" value="SK Taman Bahagia" onchange="simpanData()" class="bg-white/10 text-white px-2 py-0.5 rounded border border-white/20 focus:outline-none focus:bg-white focus:text-slate-900 w-full font-semibold">
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Ringkasan Statistik (Formula Automatik) -->
+    <div class="max-w-7xl w-full mx-auto px-4 pt-5 pb-2">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+                <div>
+                    <p class="text-xs text-slate-500 font-medium">Jumlah Enrolmen</p>
+                    <p class="text-2xl font-bold text-slate-800" id="statJumlah">0</p>
+                    <p class="text-[11px] text-slate-400 mt-0.5" id="statJantina">L: 0 | P: 0</p>
+                </div>
+                <div class="w-10 h-10 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center text-lg">
+                    <i class="fa-solid fa-users"></i>
+                </div>
+            </div>
+
+            <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+                <div>
+                    <p class="text-xs text-slate-500 font-medium">Purata Kehadiran</p>
+                    <p class="text-2xl font-bold text-excel-green" id="statKehadiran">0%</p>
+                    <p class="text-[11px] text-slate-400 mt-0.5">Minggu Semasa</p>
+                </div>
+                <div class="w-10 h-10 rounded-lg bg-green-50 text-excel-green flex items-center justify-center text-lg">
+                    <i class="fa-solid fa-clipboard-user"></i>
+                </div>
+            </div>
+
+            <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+                <div>
+                    <p class="text-xs text-slate-500 font-medium">Kutipan Dana Kelas</p>
+                    <p class="text-2xl font-bold text-amber-600" id="statKutipan">RM 0</p>
+                    <p class="text-[11px] text-slate-400 mt-0.5" id="statKutipanStatus">0 / 0 Selesai</p>
+                </div>
+                <div class="w-10 h-10 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center text-lg">
+                    <i class="fa-solid fa-coins"></i>
+                </div>
+            </div>
+
+            <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+                <div>
+                    <p class="text-xs text-slate-500 font-medium">Tugasan Guru Kelas</p>
+                    <p class="text-2xl font-bold text-purple-600" id="statTugasan">0%</p>
+                    <p class="text-[11px] text-slate-400 mt-0.5" id="statTugasanDetail">0 / 0 Selesai</p>
+                </div>
+                <div class="w-10 h-10 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center text-lg">
+                    <i class="fa-solid fa-list-check"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Kawasan Utama Hamparan Kerja (Spreadsheet Container) -->
+    <main class="max-w-7xl w-full mx-auto px-4 py-3 flex-grow flex flex-col">
+        <div class="bg-white rounded-xl border border-slate-300 shadow-sm flex flex-col flex-grow overflow-hidden">
+            
+            <!-- Formula Bar & Carian Gaya Excel -->
+            <div class="bg-slate-50 border-b border-slate-200 px-3 py-2 flex flex-wrap items-center justify-between gap-2 no-print">
+                <div class="flex items-center gap-2 flex-grow max-w-md">
+                    <span class="bg-white border border-slate-300 px-2.5 py-1 rounded text-xs font-mono font-bold text-slate-500">fx</span>
+                    <div class="relative w-full">
+                        <i class="fa-solid fa-search absolute left-2.5 top-2 text-slate-400 text-xs"></i>
+                        <input type="text" id="carianInput" onkeyup="tapisJadual()" placeholder="Cari nama murid, no. KP, atau catatan..." class="w-full pl-8 pr-3 py-1 text-xs bg-white border border-slate-300 rounded focus:outline-none focus:border-excel-green">
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 text-xs text-slate-500">
+                    <span id="statusSimpan" class="text-excel-green font-medium"><i class="fa-solid fa-check-circle"></i> Disimpan secara automatik</span>
+                    <button onclick="resetDataAsal()" class="text-slate-400 hover:text-red-600 underline ml-2" title="Set semula data contoh">Reset Contoh</button>
+                </div>
+            </div>
+
+            <!-- Paparan Helaian (Sheets Content) -->
+            <div class="overflow-x-auto flex-grow relative" style="max-height: 520px;">
+                
+                <!-- HELAIAN 1: PROFIL & APDM MURID -->
+                <div id="sheet-profil" class="sheet-panel">
+                    <table class="excel-grid" id="table-profil">
+                        <thead>
+                            <tr>
+                                <th class="w-10">#</th>
+                                <th class="w-16">No. Daftar</th>
+                                <th class="min-w-[200px] text-left">Nama Penuh Murid</th>
+                                <th class="w-32">No. MyKid / KP</th>
+                                <th class="w-20">Jantina</th>
+                                <th class="w-24">Kaum</th>
+                                <th class="min-w-[160px] text-left">Nama Penjaga</th>
+                                <th class="w-32">No. Tel Penjaga</th>
+                                <th class="w-28">Bantuan (RMT/KWAPM)</th>
+                                <th class="w-14 no-print">Tindakan</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbody-profil">
+                            <!-- Dijana oleh JS -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- HELAIAN 2: REKOD KEHADIRAN MINGGUAN -->
+                <div id="sheet-kehadiran" class="sheet-panel hidden">
+                    <div class="bg-green-50/70 px-4 py-2 border-b border-slate-200 text-xs text-slate-600 flex flex-wrap justify-between items-center">
+                        <span><strong>Petunjuk:</strong> Tandakan kotak untuk <strong>Hadir (/)</strong>. Biarkan kosong untuk <strong>Tidak Hadir (O)</strong>. Peratus dikira automatik.</span>
+                        <div class="flex gap-2 mt-1 sm:mt-0">
+                            <button onclick="tandaSemuaHadir()" class="bg-excel-green text-white px-2.5 py-1 rounded text-xs hover:bg-excel-dark">Tanda Semua Hadir</button>
+                        </div>
+                    </div>
+                    <table class="excel-grid" id="table-kehadiran">
+                        <thead>
+                            <tr>
+                                <th class="w-10">#</th>
+                                <th class="min-w-[200px] text-left">Nama Murid</th>
+                                <th class="w-20">Isnin</th>
+                                <th class="w-20">Selasa</th>
+                                <th class="w-20">Rabu</th>
+                                <th class="w-20">Khamis</th>
+                                <th class="w-20">Jumaat</th>
+                                <th class="w-24 bg-green-50">Jum. Hadir</th>
+                                <th class="w-24 bg-green-50">Peratus (%)</th>
+                                <th class="min-w-[180px] text-left">Sebab Tidak Hadir / Catatan</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbody-kehadiran">
+                            <!-- Dijana oleh JS -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- HELAIAN 3: KUTIPAN DANA & SUMBANGAN -->
+                <div id="sheet-kewangan" class="sheet-panel hidden">
+                    <div class="bg-amber-50/70 px-4 py-2 border-b border-slate-200 text-xs text-slate-700 flex flex-wrap items-center gap-4">
+                        <div class="flex items-center gap-2">
+                            <label class="font-semibold">Sasaran Dana Kelas (RM):</label>
+                            <input type="number" id="sasaranDanaKelas" value="20" onchange="kemaskiniSemuaPaparan()" class="w-16 px-2 py-0.5 border border-slate-300 rounded bg-white font-bold text-center">
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <label class="font-semibold">Sumbangan PIBG / Keluarga (RM):</label>
+                            <input type="number" id="sasaranPIBG" value="50" onchange="kemaskiniSemuaPaparan()" class="w-16 px-2 py-0.5 border border-slate-300 rounded bg-white font-bold text-center">
+                        </div>
+                    </div>
+                    <table class="excel-grid" id="table-kewangan">
+                        <thead>
+                            <tr>
+                                <th class="w-10">#</th>
+                                <th class="min-w-[200px] text-left">Nama Murid</th>
+                                <th class="w-32">Dana Kelas (RM)</th>
+                                <th class="w-32">Sumbangan PIBG (RM)</th>
+                                <th class="w-32 bg-amber-50">Jumlah Dibayar (RM)</th>
+                                <th class="w-32 bg-amber-50">Baki Tertunggak (RM)</th>
+                                <th class="w-28">Status</th>
+                                <th class="w-28">No. Resit</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbody-kewangan">
+                            <!-- Dijana oleh JS -->
+                        </tbody>
+                        <tfoot class="bg-slate-100 font-bold text-slate-800">
+                            <tr>
+                                <td colspan="2" class="text-right pr-4">JUMLAH KESELURUHAN (SUM):</td>
+                                <td class="text-center" id="footDanaKelas">RM 0</td>
+                                <td class="text-center" id="footPIBG">RM 0</td>
+                                <td class="text-center text-excel-green" id="footJumlahBayar">RM 0</td>
+                                <td class="text-center text-red-600" id="footBaki">RM 0</td>
+                                <td colspan="2"></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+
+                <!-- HELAIAN 4: REKOD PBD / UJIAN TERAS -->
+                <div id="sheet-akademik" class="sheet-panel hidden">
+                    <table class="excel-grid" id="table-akademik">
+                        <thead>
+                            <tr>
+                                <th class="w-10">#</th>
+                                <th class="min-w-[200px] text-left">Nama Murid</th>
+                                <th class="w-24">BM (TP/Markah)</th>
+                                <th class="w-24">BI (TP/Markah)</th>
+                                <th class="w-24">MAT (TP/Markah)</th>
+                                <th class="w-24">SAINS (TP/Markah)</th>
+                                <th class="w-24">SEJ/PI (TP/Markah)</th>
+                                <th class="w-24 bg-blue-50">Purata Markah</th>
+                                <th class="w-28 bg-blue-50">Tahap / Gred</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbody-akademik">
+                            <!-- Dijana oleh JS -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- HELAIAN 5: SENARAI SEMAK TUGASAN GURU KELAS -->
+                <div id="sheet-senaraisemak" class="sheet-panel hidden">
+                    <div class="p-4 max-w-4xl mx-auto">
+                        <div class="flex justify-between items-center mb-3">
+                            <h3 class="font-bold text-slate-700 text-sm">Senarai Semak Pengurusan Fail & Tugas Guru Kelas</h3>
+                            <button onclick="tambahTugasanBaru()" class="bg-excel-green text-white px-3 py-1 rounded text-xs font-medium hover:bg-excel-dark">
+                                + Tambah Tugasan
+                            </button>
+                        </div>
+                        <table class="excel-grid" id="table-tugasan">
+                            <thead>
+                                <tr>
+                                    <th class="w-10">Bil</th>
+                                    <th class="w-16">Status</th>
+                                    <th class="text-left">Perkara / Tugasan Guru Kelas</th>
+                                    <th class="w-32">Kategori</th>
+                                    <th class="w-32">Tarikh Sasaran</th>
+                                    <th class="w-14 no-print">Padam</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbody-tugasan">
+                                <!-- Dijana oleh JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Tab Helaian Bawah (Gaya Tab Excel Sebenar) -->
+            <div class="bg-slate-200 border-t border-slate-300 px-2 pt-1.5 flex items-center gap-1 overflow-x-auto no-print">
+                <button onclick="tukarHelaian('profil')" id="tab-profil" class="sheet-tab bg-white text-excel-green font-bold border-t-2 border-excel-green px-4 py-1.5 text-xs rounded-t-md shadow-sm flex items-center gap-1.5 whitespace-nowrap">
+                    <i class="fa-solid fa-address-book"></i> 1. Data APDM Murid
+                </button>
+                <button onclick="tukarHelaian('kehadiran')" id="tab-kehadiran" class="sheet-tab bg-slate-100 hover:bg-slate-50 text-slate-600 font-medium px-4 py-1.5 text-xs rounded-t-md border border-b-0 border-slate-300 flex items-center gap-1.5 whitespace-nowrap">
+                    <i class="fa-solid fa-calendar-check"></i> 2. Rekod Kehadiran
+                </button>
+                <button onclick="tukarHelaian('kewangan')" id="tab-kewangan" class="sheet-tab bg-slate-100 hover:bg-slate-50 text-slate-600 font-medium px-4 py-1.5 text-xs rounded-t-md border border-b-0 border-slate-300 flex items-center gap-1.5 whitespace-nowrap">
+                    <i class="fa-solid fa-wallet"></i> 3. Kutipan & Yuran
+                </button>
+                <button onclick="tukarHelaian('akademik')" id="tab-akademik" class="sheet-tab bg-slate-100 hover:bg-slate-50 text-slate-600 font-medium px-4 py-1.5 text-xs rounded-t-md border border-b-0 border-slate-300 flex items-center gap-1.5 whitespace-nowrap">
+                    <i class="fa-solid fa-graduation-cap"></i> 4. Rekod Markah / PBD
+                </button>
+                <button onclick="tukarHelaian('senaraisemak')" id="tab-senaraisemak" class="sheet-tab bg-slate-100 hover:bg-slate-50 text-slate-600 font-medium px-4 py-1.5 text-xs rounded-t-md border border-b-0 border-slate-300 flex items-center gap-1.5 whitespace-nowrap">
+                    <i class="fa-solid fa-check-double"></i> 5. Senarai Semak Guru
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- Modal Tambah Murid Baru -->
+    <div id="modalTambahMurid" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-xl shadow-xl max-w-md w-full overflow-hidden">
+            <div class="bg-excel-green text-white px-4 py-3 flex justify-between items-center">
+                <h3 class="font-bold text-sm"><i class="fa-solid fa-user-plus mr-2"></i>Tambah Murid ke Dalam Kelas</h3>
+                <button onclick="tutupModal()" class="text-white/80 hover:text-white"><i class="fa-solid fa-times"></i></button>
+            </div>
+            <form onsubmit="prosesTambahMurid(event)" class="p-4 space-y-3 text-sm">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Penuh Murid *</label>
+                    <input type="text" id="baruNama" required placeholder="Contoh: MUHAMMAD RAYYAN BIN ZULKIFLI" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 focus:outline-none focus:border-excel-green uppercase">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">No. Daftar Sekolah</label>
+                        <input type="text" id="baruNoDaftar" placeholder="1045" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 focus:outline-none focus:border-excel-green">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">No. MyKid / KP</label>
+                        <input type="text" id="baruKP" placeholder="160512-12-XXXX" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 focus:outline-none focus:border-excel-green">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Jantina</label>
+                        <select id="baruJantina" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 focus:outline-none focus:border-excel-green">
+                            <option value="L">Lelaki (L)</option>
+                            <option value="P">Perempuan (P)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Kaum</label>
+                        <select id="baruKaum" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 focus:outline-none focus:border-excel-green">
+                            <option value="Melayu">Melayu</option>
+                            <option value="Bumiputera Sabah">Bumiputera Sabah</option>
+                            <option value="Bumiputera Sarawak">Bumiputera Sarawak</option>
+                            <option value="Cina">Cina</option>
+                            <option value="India">India</option>
+                            <option value="Lain-lain">Lain-lain</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Penjaga</label>
+                        <input type="text" id="baruPenjaga" placeholder="Zulkifli Bin Hassan" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 focus:outline-none focus:border-excel-green">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">No. Tel Penjaga</label>
+                        <input type="text" id="baruTel" placeholder="012-3456789" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 focus:outline-none focus:border-excel-green">
+                    </div>
+                </div>
+                <div class="pt-2 flex justify-end gap-2 border-t border-slate-100">
+                    <button type="button" onclick="tutupModal()" class="px-4 py-1.5 rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-50 font-medium">Batal</button>
+                    <button type="submit" class="px-4 py-1.5 rounded-lg bg-excel-green text-white hover:bg-excel-dark font-medium">Simpan Murid</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Kotak Mesej Toast (Pengganti alert) -->
+    <div id="toastMesej" class="fixed bottom-5 right-5 bg-slate-800 text-white px-4 py-2.5 rounded-lg shadow-lg text-xs font-medium transform translate-y-20 opacity-0 transition-all duration-300 z-50 flex items-center gap-2">
+        <i class="fa-solid fa-circle-info text-green-400"></i>
+        <span id="toastTeks">Mesej</span>
+    </div>
+
+    <script>
+        // Data Contoh Permulaan untuk Guru Kelas
+        const dataContohMurid = [
+            {
+                id: 1, noDaftar: "202601", nama: "AHMAD DANISH BIN KAMARUL", kp: "160314-12-0451", jantina: "L", kaum: "Melayu",
+                penjaga: "Kamarul Bin Ismail", tel: "013-8841290", bantuan: "Tiada",
+                hadir: [true, true, true, true, true], catatanHadir: "",
+                danaKelas: 20, pibg: 50, resit: "R-001",
+                markah: { bm: 84, bi: 78, mat: 88, sains: 82, sej: 80 }
+            },
+            {
+                id: 2, noDaftar: "202602", nama: "NUR AISYAH HUMAIRA BINTI ROSLAN", kp: "160722-12-0882", jantina: "P", kaum: "Melayu",
+                penjaga: "Roslan Bin Yusof", tel: "019-5523104", bantuan: "RMT",
+                hadir: [true, true, true, true, true], catatanHadir: "",
+                danaKelas: 20, pibg: 50, resit: "R-002",
+                markah: { bm: 92, bi: 89, mat: 85, sains: 90, sej: 94 }
+            },
+            {
+                id: 3, noDaftar: "202603", nama: "CHONG WEI MING", kp: "160110-12-1123", jantina: "L", kaum: "Cina",
+                penjaga: "Chong Kok Leong", tel: "016-7712398", bantuan: "Tiada",
+                hadir: [true, true, false, true, true], catatanHadir: "Demam (MC Klinik)",
+                danaKelas: 20, pibg: 0, resit: "R-003",
+                markah: { bm: 74, bi: 86, mat: 95, sains: 91, sej: 78 }
+            },
+            {
+                id: 4, noDaftar: "202604", nama: "SITI NURHALIZA BINTI ABDULLAH", kp: "161105-12-0334", jantina: "P", kaum: "Bumiputera Sabah",
+                penjaga: "Siti Aminah Binti Daud", tel: "014-6629011", bantuan: "RMT / KWAPM",
+                hadir: [true, true, true, true, true], catatanHadir: "",
+                danaKelas: 10, pibg: 0, resit: "R-004",
+                markah: { bm: 80, bi: 72, mat: 70, sains: 75, sej: 82 }
+            },
+            {
+                id: 5, noDaftar: "202605", nama: "KAVITHA A/P SUBRAMANIAM", kp: "160918-12-0996", jantina: "P", kaum: "India",
+                penjaga: "Subramaniam A/L Muthu", tel: "012-9981234", bantuan: "Tiada",
+                hadir: [true, true, true, false, true], catatanHadir: "Urusan Keluarga",
+                danaKelas: 20, pibg: 50, resit: "R-005",
+                markah: { bm: 86, bi: 94, mat: 82, sains: 85, sej: 88 }
+            },
+            {
+                id: 6, noDaftar: "202606", nama: "MUHAMMAD HAZIQ BIN ZAINAL", kp: "160530-12-0719", jantina: "L", kaum: "Melayu",
+                penjaga: "Zainal Bin Abidin", tel: "017-3349812", bantuan: "SPBT",
+                hadir: [true, false, true, true, true], catatanHadir: "Sakit Gigi",
+                danaKelas: 0, pibg: 0, resit: "-",
+                markah: { bm: 65, bi: 58, mat: 62, sains: 68, sej: 70 }
+            }
+        ];
+
+        const dataContohTugasan = [
+            { id: 1, selesai: true, perkara: "Kemaskini maklumat murid & pendapatan penjaga dalam sistem APDM", kategori: "APDM / Data", tarikh: "2026-01-15" },
+            { id: 2, selesai: true, perkara: "Lantik Jawatankuasa Kelas (Ketua, Penolong, AJK Kebersihan)", kategori: "Pengurusan Kelas", tarikh: "2026-01-20" },
+            { id: 3, selesai: true, perkara: "Agihan Buku Teks (SPBT) & semakan borang G", kategori: "Kebajikan / SPBT", tarikh: "2026-01-22" },
+            { id: 4, selesai: false, perkara: "Sediakan Sudut Pidato, Jadual Waktu & Jadual Bertugas kelas", kategori: "Keceriaan", tarikh: "2026-02-05" },
+            { id: 5, selesai: false, perkara: "Tutup rekod kehadiran bulanan dalam sistem e-Kehadiran sebelum 3hb", kategori: "Kehadiran", tarikh: "2026-02-03" },
+            { id: 6, selesai: false, perkara: "Serahan penyata kutipan dana PIBG kepada Bendahari sekolah", kategori: "Kewangan", tarikh: "2026-02-28" }
+        ];
+
+        let senaraiMurid = [];
+        let senaraiTugasan = [];
+        let helaianAktif = 'profil';
+
+        // Inisialisasi Aplikasi
+        window.onload = function() {
+            muatData();
+            kemaskiniSemuaPaparan();
+        };
+
+        function muatData() {
+            const simpananMurid = localStorage.getItem('guruKelas_murid_v1');
+            const simpananTugasan = localStorage.getItem('guruKelas_tugasan_v1');
+            const simpananInfo = localStorage.getItem('guruKelas_info_v1');
+
+            if (simpananMurid) {
+                senaraiMurid = JSON.parse(simpananMurid);
+            } else {
+                senaraiMurid = JSON.parse(JSON.stringify(dataContohMurid));
+            }
+
+            if (simpananTugasan) {
+                senaraiTugasan = JSON.parse(simpananTugasan);
+            } else {
+                senaraiTugasan = JSON.parse(JSON.stringify(dataContohTugasan));
+            }
+
+            if (simpananInfo) {
+                const info = JSON.parse(simpananInfo);
+                document.getElementById('infoKelas').value = info.kelas || "4 Amanah";
+                document.getElementById('infoGuru').value = info.guru || "Cikgu Ahmad Bin Ali";
+                document.getElementById('infoSesi').value = info.sesi || "2026 / 2027";
+                document.getElementById('infoSekolah').value = info.sekolah || "SK Taman Bahagia";
+                document.getElementById('sasaranDanaKelas').value = info.sasaranDana || 20;
+                document.getElementById('sasaranPIBG').value = info.sasaranPIBG || 50;
+            }
+        }
+
+        function simpanData() {
+            localStorage.setItem('guruKelas_murid_v1', JSON.stringify(senaraiMurid));
+            localStorage.setItem('guruKelas_tugasan_v1', JSON.stringify(senaraiTugasan));
+            
+            const info = {
+                kelas: document.getElementById('infoKelas').value,
+                guru: document.getElementById('infoGuru').value,
+                sesi: document.getElementById('infoSesi').value,
+                sekolah: document.getElementById('infoSekolah').value,
+                sasaranDana: document.getElementById('sasaranDanaKelas').value,
+                sasaranPIBG: document.getElementById('sasaranPIBG').value
+            };
+            localStorage.setItem('guruKelas_info_v1', JSON.stringify(info));
+
+            const statusEl = document.getElementById('statusSimpan');
+            statusEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan...';
+            setTimeout(() => {
+                statusEl.innerHTML = '<i class="fa-solid fa-check-circle"></i> Disimpan secara automatik';
+            }, 400);
+        }
+
+        function paparToast(mesej) {
+            const toast = document.getElementById('toastMesej');
+            document.getElementById('toastTeks').innerText = mesej;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+
+        // Tukar Tab Helaian Excel
+        function tukarHelaian(namaHelaian) {
+            helaianAktif = namaHelaian;
+            document.querySelectorAll('.sheet-panel').forEach(el => el.classList.add('hidden'));
+            document.getElementById('sheet-' + namaHelaian).classList.remove('hidden');
+
+            document.querySelectorAll('.sheet-tab').forEach(btn => {
+                btn.className = "sheet-tab bg-slate-100 hover:bg-slate-50 text-slate-600 font-medium px-4 py-1.5 text-xs rounded-t-md border border-b-0 border-slate-300 flex items-center gap-1.5 whitespace-nowrap";
+            });
+            const tabAktif = document.getElementById('tab-' + namaHelaian);
+            tabAktif.className = "sheet-tab bg-white text-excel-green font-bold border-t-2 border-excel-green px-4 py-1.5 text-xs rounded-t-md shadow-sm flex items-center gap-1.5 whitespace-nowrap";
+            
+            tapisJadual();
+        }
+
+        // Kemaskini Semua Jadual & Formula Statistik
+        function kemaskiniSemuaPaparan() {
+            janaJadualProfil();
+            janaJadualKehadiran();
+            janaJadualKewangan();
+            janaJadualAkademik();
+            janaJadualTugasan();
+            kiraStatistikUtama();
+            simpanData();
+        }
+
+        // 1. Jana Jadual Profil APDM
+        function janaJadualProfil() {
+            const tbody = document.getElementById('tbody-profil');
+            tbody.innerHTML = '';
+
+            senaraiMurid.forEach((m, idx) => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-green-50/40 transition-colors data-row";
+                tr.innerHTML = `
+                    <td class="row-index">${idx + 1}</td>
+                    <td><input type="text" value="${m.noDaftar}" onchange="kemaskiniMedanMurid(${m.id}, 'noDaftar', this.value)" class="excel-cell-input text-center font-mono text-xs"></td>
+                    <td><input type="text" value="${m.nama}" onchange="kemaskiniMedanMurid(${m.id}, 'nama', this.value.toUpperCase())" class="excel-cell-input font-medium uppercase"></td>
+                    <td><input type="text" value="${m.kp}" onchange="kemaskiniMedanMurid(${m.id}, 'kp', this.value)" class="excel-cell-input text-center font-mono text-xs"></td>
+                    <td>
+                        <select onchange="kemaskiniMedanMurid(${m.id}, 'jantina', this.value)" class="excel-cell-input text-center font-semibold ${m.jantina === 'L' ? 'text-blue-600' : 'text-pink-600'}">
+                            <option value="L" ${m.jantina === 'L' ? 'selected' : ''}>L</option>
+                            <option value="P" ${m.jantina === 'P' ? 'selected' : ''}>P</option>
+                        </select>
+                    </td>
+                    <td><input type="text" value="${m.kaum}" onchange="kemaskiniMedanMurid(${m.id}, 'kaum', this.value)" class="excel-cell-input text-center text-xs"></td>
+                    <td><input type="text" value="${m.penjaga}" onchange="kemaskiniMedanMurid(${m.id}, 'penjaga', this.value)" class="excel-cell-input text-xs"></td>
+                    <td><input type="text" value="${m.tel}" onchange="kemaskiniMedanMurid(${m.id}, 'tel', this.value)" class="excel-cell-input text-center font-mono text-xs"></td>
+                    <td><input type="text" value="${m.bantuan}" onchange="kemaskiniMedanMurid(${m.id}, 'bantuan', this.value)" class="excel-cell-input text-center text-xs"></td>
+                    <td class="text-center no-print">
+                        <button onclick="padamMurid(${m.id})" class="text-slate-400 hover:text-red-600 p-1" title="Padam Murid">
+                            <i class="fa-solid fa-trash-can"></i>
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // 2. Jana Jadual Kehadiran
+        function janaJadualKehadiran() {
+            const tbody = document.getElementById('tbody-kehadiran');
+            tbody.innerHTML = '';
+
+            senaraiMurid.forEach((m, idx) => {
+                const jumHadir = m.hadir.filter(Boolean).length;
+                const peratus = Math.round((jumHadir / 5) * 100);
+                const warnaPeratus = peratus === 100 ? 'text-excel-green font-bold' : (peratus >= 80 ? 'text-amber-600 font-semibold' : 'text-red-600 font-bold');
+
+                let checkboxesHtml = '';
+                for (let hari = 0; hari < 5; hari++) {
+                    checkboxesHtml += `
+                        <td class="text-center bg-white">
+                            <input type="checkbox" ${m.hadir[hari] ? 'checked' : ''} onchange="tukarKehadiran(${m.id}, ${hari}, this.checked)" class="w-4 h-4 accent-excel-green cursor-pointer rounded">
+                        </td>
+                    `;
+                }
+
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-green-50/40 data-row";
+                tr.innerHTML = `
+                    <td class="row-index">${idx + 1}</td>
+                    <td class="font-medium text-xs uppercase">${m.nama}</td>
+                    ${checkboxesHtml}
+                    <td class="text-center font-bold bg-green-50/50">${jumHadir} / 5</td>
+                    <td class="text-center bg-green-50/50 ${warnaPeratus}">${peratus}%</td>
+                    <td><input type="text" value="${m.catatanHadir}" placeholder="Catatan..." onchange="kemaskiniMedanMurid(${m.id}, 'catatanHadir', this.value)" class="excel-cell-input text-xs"></td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // 3. Jana Jadual Kewangan / Kutipan
+        function janaJadualKewangan() {
+            const tbody = document.getElementById('tbody-kewangan');
+            tbody.innerHTML = '';
+
+            const sasaranDana = parseFloat(document.getElementById('sasaranDanaKelas').value) || 0;
+            const sasaranPIBG = parseFloat(document.getElementById('sasaranPIBG').value) || 0;
+            const jumlahSasaran = sasaranDana + sasaranPIBG;
+
+            let totDana = 0, totPIBG = 0, totBayar = 0, totBaki = 0;
+
+            senaraiMurid.forEach((m, idx) => {
+                const dana = parseFloat(m.danaKelas) || 0;
+                const pibg = parseFloat(m.pibg) || 0;
+                const bayar = dana + pibg;
+                const baki = Math.max(0, jumlahSasaran - bayar);
+
+                totDana += dana;
+                totPIBG += pibg;
+                totBayar += bayar;
+                totBaki += baki;
+
+                let badgeStatus = '';
+                if (baki === 0 && jumlahSasaran > 0) {
+                    badgeStatus = '<span class="bg-green-100 text-green-800 px-2 py-0.5 rounded-full text-[11px] font-semibold">Selesai</span>';
+                } else if (bayar > 0) {
+                    badgeStatus = '<span class="bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full text-[11px] font-semibold">Sebahagian</span>';
+                } else {
+                    badgeStatus = '<span class="bg-red-100 text-red-800 px-2 py-0.5 rounded-full text-[11px] font-semibold">Belum Bayar</span>';
+                }
+
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-amber-50/30 data-row";
+                tr.innerHTML = `
+                    <td class="row-index">${idx + 1}</td>
+                    <td class="font-medium text-xs uppercase">${m.nama}</td>
+                    <td><input type="number" min="0" value="${dana}" onchange="kemaskiniMedanMurid(${m.id}, 'danaKelas', parseFloat(this.value)||0)" class="excel-cell-input text-center font-mono"></td>
+                    <td><input type="number" min="0" value="${pibg}" onchange="kemaskiniMedanMurid(${m.id}, 'pibg', parseFloat(this.value)||0)" class="excel-cell-input text-center font-mono"></td>
+                    <td class="text-center font-bold text-excel-green bg-amber-50/40">RM ${bayar.toFixed(2)}</td>
+                    <td class="text-center font-semibold ${baki > 0 ? 'text-red-600' : 'text-slate-400'} bg-amber-50/40">RM ${baki.toFixed(2)}</td>
+                    <td class="text-center">${badgeStatus}</td>
+                    <td><input type="text" value="${m.resit}" onchange="kemaskiniMedanMurid(${m.id}, 'resit', this.value)" class="excel-cell-input text-center font-mono text-xs"></td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            document.getElementById('footDanaKelas').innerText = `RM ${totDana.toFixed(2)}`;
+            document.getElementById('footPIBG').innerText = `RM ${totPIBG.toFixed(2)}`;
+            document.getElementById('footJumlahBayar').innerText = `RM ${totBayar.toFixed(2)}`;
+            document.getElementById('footBaki').innerText = `RM ${totBaki.toFixed(2)}`;
+        }
+
+        // 4. Jana Jadual Akademik / PBD
+        function janaJadualAkademik() {
+            const tbody = document.getElementById('tbody-akademik');
+            tbody.innerHTML = '';
+
+            senaraiMurid.forEach((m, idx) => {
+                const mk = m.markah;
+                const purata = ((mk.bm + mk.bi + mk.mat + mk.sains + mk.sej) / 5).toFixed(1);
+                
+                let gred = 'TP3 (Memuaskan)';
+                let warnaGred = 'text-slate-700';
+                if (purata >= 85) { gred = 'TP6 / A (Cemerlang)'; warnaGred = 'text-excel-green font-bold'; }
+                else if (purata >= 70) { gred = 'TP5 / B (Kepujian)'; warnaGred = 'text-blue-600 font-semibold'; }
+                else if (purata >= 55) { gred = 'TP4 / C (Baik)'; warnaGred = 'text-amber-600 font-medium'; }
+                else if (purata < 40) { gred = 'TP2 / E (Perlu Bimbingan)'; warnaGred = 'text-red-600 font-bold'; }
+
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-blue-50/30 data-row";
+                tr.innerHTML = `
+                    <td class="row-index">${idx + 1}</td>
+                    <td class="font-medium text-xs uppercase">${m.nama}</td>
+                    <td><input type="number" min="0" max="100" value="${mk.bm}" onchange="kemaskiniMarkah(${m.id}, 'bm', this.value)" class="excel-cell-input text-center font-mono"></td>
+                    <td><input type="number" min="0" max="100" value="${mk.bi}" onchange="kemaskiniMarkah(${m.id}, 'bi', this.value)" class="excel-cell-input text-center font-mono"></td>
+                    <td><input type="number" min="0" max="100" value="${mk.mat}" onchange="kemaskiniMarkah(${m.id}, 'mat', this.value)" class="excel-cell-input text-center font-mono"></td>
+                    <td><input type="number" min="0" max="100" value="${mk.sains}" onchange="kemaskiniMarkah(${m.id}, 'sains', this.value)" class="excel-cell-input text-center font-mono"></td>
+                    <td><input type="number" min="0" max="100" value="${mk.sej}" onchange="kemaskiniMarkah(${m.id}, 'sej', this.value)" class="excel-cell-input text-center font-mono"></td>
+                    <td class="text-center font-bold bg-blue-50/50">${purata}%</td>
+                    <td class="text-center text-xs bg-blue-50/50 ${warnaGred}">${gred}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // 5. Jana Jadual Senarai Semak Tugasan
+        function janaJadualTugasan() {
+            const tbody = document.getElementById('tbody-tugasan');
+            tbody.innerHTML = '';
+
+            senaraiTugasan.forEach((t, idx) => {
+                const tr = document.createElement('tr');
+                tr.className = t.selesai ? "bg-green-50/40 text-slate-500" : "bg-white";
+                tr.innerHTML = `
+                    <td class="row-index">${idx + 1}</td>
+                    <td class="text-center">
+                        <input type="checkbox" ${t.selesai ? 'checked' : ''} onchange="tukarStatusTugasan(${t.id}, this.checked)" class="w-4 h-4 accent-excel-green cursor-pointer">
+                    </td>
+                    <td>
+                        <input type="text" value="${t.perkara}" onchange="kemaskiniTugasan(${t.id}, 'perkara', this.value)" class="excel-cell-input ${t.selesai ? 'line-through text-slate-400' : 'font-medium text-slate-800'}">
+                    </td>
+                    <td>
+                        <input type="text" value="${t.kategori}" onchange="kemaskiniTugasan(${t.id}, 'kategori', this.value)" class="excel-cell-input text-center text-xs">
+                    </td>
+                    <td>
+                        <input type="date" value="${t.tarikh}" onchange="kemaskiniTugasan(${t.id}, 'tarikh', this.value)" class="excel-cell-input text-center text-xs">
+                    </td>
+                    <td class="text-center no-print">
+                        <button onclick="padamTugasan(${t.id})" class="text-slate-400 hover:text-red-600"><i class="fa-solid fa-trash-can"></i></button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // Kira Ringkasan Statistik Kad Atas
+        function kiraStatistikUtama() {
+            const jum = senaraiMurid.length;
+            const lelaki = senaraiMurid.filter(m => m.jantina === 'L').length;
+            const perempuan = senaraiMurid.filter(m => m.jantina === 'P').length;
+            document.getElementById('statJumlah').innerText = jum;
+            document.getElementById('statJantina').innerText = `L: ${lelaki} | P: ${perempuan}`;
+
+            // Kehadiran
+            if (jum > 0) {
+                let jumlahSlotHadir = 0;
+                senaraiMurid.forEach(m => {
+                    jumlahSlotHadir += m.hadir.filter(Boolean).length;
+                });
+                const peratusHadir = ((jumlahSlotHadir / (jum * 5)) * 100).toFixed(1);
+                document.getElementById('statKehadiran').innerText = `${peratusHadir}%`;
+            } else {
+                document.getElementById('statKehadiran').innerText = `0%`;
+            }
+
+            // Kutipan
+            const sasaran = (parseFloat(document.getElementById('sasaranDanaKelas').value) || 0) + (parseFloat(document.getElementById('sasaranPIBG').value) || 0);
+            let jumlahKutipan = 0;
+            let bilanganSelesai = 0;
+            senaraiMurid.forEach(m => {
+                const bayar = (parseFloat(m.danaKelas) || 0) + (parseFloat(m.pibg) || 0);
+                jumlahKutipan += bayar;
+                if (bayar >= sasaran && sasaran > 0) bilanganSelesai++;
+            });
+            document.getElementById('statKutipan').innerText = `RM ${jumlahKutipan}`;
+            document.getElementById('statKutipanStatus').innerText = `${bilanganSelesai} / ${jum} Murid Selesai`;
+
+            // Tugasan
+            const jumTugasan = senaraiTugasan.length;
+            const siapTugasan = senaraiTugasan.filter(t => t.selesai).length;
+            const peratusTugasan = jumTugasan > 0 ? Math.round((siapTugasan / jumTugasan) * 100) : 0;
+            document.getElementById('statTugasan').innerText = `${peratusTugasan}%`;
+            document.getElementById('statTugasanDetail').innerText = `${siapTugasan} / ${jumTugasan} Tugasan Siap`;
+        }
+
+        // Fungsi Kemaskini Data
+        function kemaskiniMedanMurid(id, medan, nilai) {
+            const murid = senaraiMurid.find(m => m.id === id);
+            if (murid) {
+                murid[medan] = nilai;
+                kemaskiniSemuaPaparan();
+            }
+        }
+
+        function tukarKehadiran(id, indeksHari, status) {
+            const murid = senaraiMurid.find(m => m.id === id);
+            if (murid) {
+                murid.hadir[indeksHari] = status;
+                kemaskiniSemuaPaparan();
+            }
+        }
+
+        function tandaSemuaHadir() {
+            senaraiMurid.forEach(m => {
+                m.hadir = [true, true, true, true, true];
+            });
+            kemaskiniSemuaPaparan();
+            paparToast("Semua murid ditandakan hadir bagi minggu ini.");
+        }
+
+        function kemaskiniMarkah(id, subjek, nilai) {
+            const murid = senaraiMurid.find(m => m.id === id);
+            if (murid) {
+                let skor = parseFloat(nilai) || 0;
+                if (skor > 100) skor = 100;
+                if (skor < 0) skor = 0;
+                murid.markah[subjek] = skor;
+                kemaskiniSemuaPaparan();
+            }
+        }
+
+        function tukarStatusTugasan(id, status) {
+            const tugasan = senaraiTugasan.find(t => t.id === id);
+            if (tugasan) {
+                tugasan.selesai = status;
+                kemaskiniSemuaPaparan();
+            }
+        }
+
+        function kemaskiniTugasan(id, medan, nilai) {
+            const tugasan = senaraiTugasan.find(t => t.id === id);
+            if (tugasan) {
+                tugasan[medan] = nilai;
+                simpanData();
+            }
+        }
+
+        function tambahTugasanBaru() {
+            const idBaru = senaraiTugasan.length > 0 ? Math.max(...senaraiTugasan.map(t => t.id)) + 1 : 1;
+            senaraiTugasan.push({
+                id: idBaru,
+                selesai: false,
+                perkara: "Tugasan baru guru kelas...",
+                kategori: "Umum",
+                tarikh: new Date().toISOString().split('T')[0]
+            });
+            kemaskiniSemuaPaparan();
+            paparToast("Baris tugasan baru ditambah.");
+        }
+
+        function padamTugasan(id) {
+            senaraiTugasan = senaraiTugasan.filter(t => t.id !== id);
+            kemaskiniSemuaPaparan();
+        }
+
+        // Modal Tambah Murid
+        function tambahMuridModal() {
+            document.getElementById('modalTambahMurid').classList.remove('hidden');
+            document.getElementById('modalTambahMurid').classList.add('flex');
+            document.getElementById('baruNama').focus();
+        }
+
+        function tutupModal() {
+            document.getElementById('modalTambahMurid').classList.add('hidden');
+            document.getElementById('modalTambahMurid').classList.remove('flex');
+        }
+
+        function prosesTambahMurid(e) {
+            e.preventDefault();
+            const nama = document.getElementById('baruNama').value.trim().toUpperCase();
+            if (!nama) return;
+
+            const idBaru = senaraiMurid.length > 0 ? Math.max(...senaraiMurid.map(m => m.id)) + 1 : 1;
+            senaraiMurid.push({
+                id: idBaru,
+                noDaftar: document.getElementById('baruNoDaftar').value || `20260${idBaru}`,
+                nama: nama,
+                kp: document.getElementById('baruKP').value || "-",
+                jantina: document.getElementById('baruJantina').value,
+                kaum: document.getElementById('baruKaum').value,
+                penjaga: document.getElementById('baruPenjaga').value || "-",
+                tel: document.getElementById('baruTel').value || "-",
+                bantuan: "Tiada",
+                hadir: [true, true, true, true, true],
+                catatanHadir: "",
+                danaKelas: 0,
+                pibg: 0,
+                resit: "-",
+                markah: { bm: 0, bi: 0, mat: 0, sains: 0, sej: 0 }
+            });
+
+            e.target.reset();
+            tutupModal();
+            kemaskiniSemuaPaparan();
+            paparToast(`Murid "${nama}" berjaya ditambah!`);
+        }
+
+        function padamMurid(id) {
+            senaraiMurid = senaraiMurid.filter(m => m.id !== id);
+            kemaskiniSemuaPaparan();
+            paparToast("Rekod murid telah dipadam.");
+        }
+
+        function resetDataAsal() {
+            localStorage.removeItem('guruKelas_murid_v1');
+            localStorage.removeItem('guruKelas_tugasan_v1');
+            localStorage.removeItem('guruKelas_info_v1');
+            muatData();
+            kemaskiniSemuaPaparan();
+            paparToast("Data contoh asal telah dipulihkan.");
+        }
+
+        // Tapis Carian
+        function tapisJadual() {
+            const kataKunci = document.getElementById('carianInput').value.toLowerCase();
+            const panelAktif = document.getElementById('sheet-' + helaianAktif);
+            const baris = panelAktif.querySelectorAll('tbody tr');
+
+            baris.forEach(tr => {
+                let teksBaris = tr.innerText.toLowerCase();
+                tr.querySelectorAll('input').forEach(inp => {
+                    teksBaris += ' ' + inp.value.toLowerCase();
+                });
+
+                if (teksBaris.includes(kataKunci)) {
+                    tr.style.display = '';
+                } else {
+                    tr.style.display = 'none';
+                }
+            });
+        }
+
+        // EKSPORT KE FAIL EXCEL SEBENAR (.XLSX) DENGAN PELBAGAI HELAIAN (MULTI-SHEET WORKBOOK)
+        function eksportKeExcel() {
+            try {
+                const wb = XLSX.utils.book_new();
+                const namaKelas = document.getElementById('infoKelas').value || "Kelas";
+                const namaGuru = document.getElementById('infoGuru').value || "Guru Kelas";
+                const sesi = document.getElementById('infoSesi').value || "2026";
+                const sekolah = document.getElementById('infoSekolah').value || "Sekolah";
+
+                // 1. Helaian Data APDM
+                const dataSheet1 = [
+                    ["REKOD PENGURUSAN GURU KELAS - DATA PROFIL & APDM MURID"],
+                    [`Sekolah: ${sekolah}`, `Kelas: ${namaKelas}`, `Guru Kelas: ${namaGuru}`, `Sesi: ${sesi}`],
+                    [],
+                    ["Bil", "No. Daftar", "Nama Penuh Murid", "No. MyKid / KP", "Jantina", "Kaum", "Nama Penjaga", "No. Tel Penjaga", "Bantuan"]
+                ];
+                senaraiMurid.forEach((m, i) => {
+                    dataSheet1.push([i + 1, m.noDaftar, m.nama, m.kp, m.jantina, m.kaum, m.penjaga, m.tel, m.bantuan]);
+                });
+                const ws1 = XLSX.utils.aoa_to_sheet(dataSheet1);
+                ws1['!cols'] = [{wch:5}, {wch:12}, {wch:35}, {wch:18}, {wch:10}, {wch:18}, {wch:28}, {wch:16}, {wch:16}];
+                XLSX.utils.book_append_sheet(wb, ws1, "1_Data_APDM");
+
+                // 2. Helaian Kehadiran
+                const dataSheet2 = [
+                    [`REKOD KEHADIRAN MINGGUAN - KELAS ${namaKelas.toUpperCase()}`],
+                    [],
+                    ["Bil", "Nama Murid", "Isnin", "Selasa", "Rabu", "Khamis", "Jumaat", "Jumlah Hadir", "Peratus (%)", "Catatan / Sebab Tidak Hadir"]
+                ];
+                senaraiMurid.forEach((m, i) => {
+                    const jum = m.hadir.filter(Boolean).length;
+                    const pct = Math.round((jum / 5) * 100);
+                    dataSheet2.push([
+                        i + 1, m.nama,
+                        m.hadir[0] ? "/" : "O",
+                        m.hadir[1] ? "/" : "O",
+                        m.hadir[2] ? "/" : "O",
+                        m.hadir[3] ? "/" : "O",
+                        m.hadir[4] ? "/" : "O",
+                        jum, `${pct}%`, m.catatanHadir
+                    ]);
+                });
+                const ws2 = XLSX.utils.aoa_to_sheet(dataSheet2);
+                ws2['!cols'] = [{wch:5}, {wch:35}, {wch:10}, {wch:10}, {wch:10}, {wch:10}, {wch:10}, {wch:14}, {wch:14}, {wch:30}];
+                XLSX.utils.book_append_sheet(wb, ws2, "2_Rekod_Kehadiran");
+
+                // 3. Helaian Kutipan & Kewangan
+                const sasaran = (parseFloat(document.getElementById('sasaranDanaKelas').value) || 0) + (parseFloat(document.getElementById('sasaranPIBG').value) || 0);
+                const dataSheet3 = [
+                    [`REKOD KUTIPAN DANA KELAS & SUMBANGAN PIBG - KELAS ${namaKelas.toUpperCase()}`],
+                    [],
+                    ["Bil", "Nama Murid", "Dana Kelas (RM)", "Sumbangan PIBG (RM)", "Jumlah Dibayar (RM)", "Baki Tertunggak (RM)", "Status", "No. Resit"]
+                ];
+                senaraiMurid.forEach((m, i) => {
+                    const bayar = (parseFloat(m.danaKelas) || 0) + (parseFloat(m.pibg) || 0);
+                    const baki = Math.max(0, sasaran - bayar);
+                    const status = (baki === 0 && sasaran > 0) ? "Selesai" : (bayar > 0 ? "Sebahagian" : "Belum Bayar");
+                    dataSheet3.push([i + 1, m.nama, m.danaKelas, m.pibg, bayar, baki, status, m.resit]);
+                });
+                const ws3 = XLSX.utils.aoa_to_sheet(dataSheet3);
+                ws3['!cols'] = [{wch:5}, {wch:35}, {wch:16}, {wch:20}, {wch:20}, {wch:20}, {wch:15}, {wch:14}];
+                XLSX.utils.book_append_sheet(wb, ws3, "3_Kutipan_Yuran");
+
+                // 4. Helaian Akademik / PBD
+                const dataSheet4 = [
+                    [`REKOD MARKAH & PENTAKSIRAN - KELAS ${namaKelas.toUpperCase()}`],
+                    [],
+                    ["Bil", "Nama Murid", "Bahasa Melayu", "Bahasa Inggeris", "Matematik", "Sains", "Sejarah / PI", "Purata (%)"]
+                ];
+                senaraiMurid.forEach((m, i) => {
+                    const mk = m.markah;
+                    const purata = ((mk.bm + mk.bi + mk.mat + mk.sains + mk.sej) / 5).toFixed(1);
+                    dataSheet4.push([i + 1, m.nama, mk.bm, mk.bi, mk.mat, mk.sains, mk.sej, purata]);
+                });
+                const ws4 = XLSX.utils.aoa_to_sheet(dataSheet4);
+                ws4['!cols'] = [{wch:5}, {wch:35}, {wch:15}, {wch:15}, {wch:15}, {wch:15}, {wch:15}, {wch:15}];
+                XLSX.utils.book_append_sheet(wb, ws4, "4_Rekod_Markah");
+
+                // 5. Helaian Senarai Semak Guru Kelas
+                const dataSheet5 = [
+                    [`SENARAI SEMAK TUGASAN GURU KELAS - ${namaKelas.toUpperCase()}`],
+                    [],
+                    ["Bil", "Status", "Perkara / Tugasan", "Kategori", "Tarikh Sasaran"]
+                ];
+                senaraiTugasan.forEach((t, i) => {
+                    dataSheet5.push([i + 1, t.selesai ? "SELESAI" : "BELUM", t.perkara, t.kategori, t.tarikh]);
+                });
+                const ws5 = XLSX.utils.aoa_to_sheet(dataSheet5);
+                ws5['!cols'] = [{wch:5}, {wch:12}, {wch:55}, {wch:20}, {wch:16}];
+                XLSX.utils.book_append_sheet(wb, ws5, "5_Senarai_Semak");
+
+                // Muat turun fail .xlsx
+                const namaFail = `Templat_Guru_Kelas_${namaKelas.replace(/\s+/g, '_')}_${sesi.replace(/[^a-zA-Z0-9]/g, '')}.xlsx`;
+                XLSX.writeFile(wb, namaFail);
+                paparToast("Fail Excel (.xlsx) berjaya dimuat turun!");
+            } catch (err) {
+                console.error(err);
+                paparToast("Ralat semasa menjana fail Excel.");
+            }
+        }
+    </script>
+</body>
+</html>
